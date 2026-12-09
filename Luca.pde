@@ -93,21 +93,24 @@ class Luca
     this.dna = new DNA();
 
     
-    this.max_force = 500;
+    // Steering vectors are divided by mass in applyForce(). Keep enough
+    // force to accelerate cells promptly at their current mass.
+    this.max_force = 2.0;
     
     // If the luca's go in circles around food, increase max_force
 
-    this.top_speed = map(dna.genes[0], 0, 1, 26, 26);
-    this.cell_w = map(dna.genes[1], 0, 1, 18, 18); // 15
-    this.rep_rate = map(dna.genes[2], 0, 1, 10, 10); // 25
-    this.lifespan = map(dna.genes[3], 0, 1, 480, 480); // 150
-    this.max_hunger = map(dna.genes[4], 0, 1, 55, 55); // 500
-    this.mut_rate = map(dna.genes[5], 0, 1, .65, .65); //.25
-    this.split_thresh = map(dna.genes[6], 0, 1, 50, 50); // 30
-    this.seek_force = map(dna.genes[7], 0, 1, 15, 15);
-    this.sense_range = map(dna.genes[8], 0, 1, 500, 500);
-    this.flock_force = map(dna.genes[9], 0, 1, 12, 12);
-    this.mass = 64656.70908252886 / (this.cell_w/2 * this.cell_w/2 * this.cell_w/2);
+    this.top_speed = map(dna.genes[0], 0, 1, 7, 11);
+    this.cell_w = map(dna.genes[1], 0, 1, 13, 17);
+    this.rep_rate = map(dna.genes[2], 0, 1, 30, 45);
+    this.lifespan = map(dna.genes[3], 0, 1, 900, 1300);
+    this.max_hunger = map(dna.genes[4], 0, 1, 180, 260);
+    this.mut_rate = map(dna.genes[5], 0, 1, 0.02, 0.05);
+    this.split_thresh = map(dna.genes[6], 0, 1, 55, 80);
+    this.seek_force = map(dna.genes[7], 0, 1, 10, 16);
+    this.sense_range = map(dna.genes[8], 0, 1, 260, 420);
+    this.flock_force = map(dna.genes[9], 0, 1, 0.6, 1.0);
+    // Keep the established movement response while making the initial prey smaller.
+    this.mass = 64656.70908252886 / (9 * 9 * 9);
     this.parent = null;
     this.children = new ArrayList<Luca>();
     //this.dest = null;
@@ -140,6 +143,7 @@ class Luca
     this.spec = parent.spec;
     this.col = parent.col;
     this.dna = parent.dna.copy();
+    this.mut_rate = parent.mut_rate;
     this.mutate();
     if(!(this instanceof Predator))
     {
@@ -149,7 +153,7 @@ class Luca
       this.rep_rate = map(dna.genes[2], 0, 1, parent.rep_rate * (1 - offset), parent.rep_rate * (1 + offset)); // 25
       this.lifespan = map(dna.genes[3], 0, 1, parent.lifespan * (1 - offset), parent.lifespan * (1 + offset)); // 150
       this.max_hunger = map(dna.genes[4], 0, 1, parent.max_hunger * (1 - offset), parent.max_hunger * (1 + offset)); // 500
-      this.mut_rate = map(dna.genes[5], 0, 1, parent.mut_rate * (1 - offset), parent.mut_rate * (1 + offset)); //.25
+      this.mut_rate = map(dna.genes[5], 0, 1, 0.02, 0.05);
       this.split_thresh = map(dna.genes[6], 0, 1, parent.split_thresh * (1 - offset), parent.split_thresh * (1 + offset)); // 30
       this.seek_force = map(dna.genes[7], 0, 1, parent.seek_force * (1 - .1*offset), parent.seek_force * (1 + .1*offset));
       this.sense_range = map(dna.genes[8], 0, 1, parent.sense_range * (1 - .1*offset), parent.sense_range * (1 + .1*offset));
@@ -166,7 +170,7 @@ class Luca
     {
       if(random(1) < this.mut_rate)
       {
-        this.dna.genes[i] = this.dna.genes[i] + random(-9, 9);
+        this.dna.genes[i] = this.dna.genes[i] + random(-0.08f, 0.08f);
         this.dna.genes[i] = constrain(this.dna.genes[i], 0, 1);
       }
     }
@@ -231,42 +235,19 @@ class Luca
 
   void applyBehaviors()
   {
-    // Flock
-    int i = (int)(this.loc.x / grid_cell_size);
-    int j = (int)(this.loc.y / grid_cell_size);
-    i = constrain(i, 0, grid.length - 1);
-    j = constrain(j, 0, grid[0].length - 1);
-    
-    ArrayList<Luca> temp = grid[i][j];
-    for(Luca l2: temp)
+    if(this.spec != null && this.spec.flockingEnabled)
     {
-      if(this != l2)
-      {
-        if(this.spec.equals(l2.spec))
-        {
-          for(int k = 0; k < 3; k++)
-          {
-            force = this.flock()[k];
-            force.mult(this.flock_force);
-            this.applyForce(force);
-          }
-        }
-        else if(!(l2 instanceof Predator))
-        {
-          force = this.separate();
-          force.mult(4);
-          this.applyForce(force);
-        }
-      }
+      this.applyFlockingBehaviors();
     }
+
     // Seek food
     force = this.seekClosest();
     if(force != null /*&& this.can_seek*/ && force.magSq() > 0)
     {
-        float h = map(this.hunger, 0, this.max_hunger, 0, 1);
-        h = constrain(h, .5, this.max_hunger);
+        float hungerRatio = constrain(this.hunger / this.max_hunger, 0, 1);
+        float hungerDrive = map(hungerRatio, 0, 1, 0.45, 1.0);
 
-        force.mult(h*this.seek_force);
+        force.mult(hungerDrive * this.seek_force);
         this.applyForce(force);
     }
 
@@ -280,7 +261,7 @@ class Luca
     force.limit(this.max_force * this.mass);
 
     // Highest priority
-    force.mult(19);
+    force.mult(1.5);
     this.applyForce(force);
 
     // Move away from walls
@@ -288,10 +269,19 @@ class Luca
     if(!(this instanceof Predator))
     {
 
-      //********** Bigger wall force */
-
-      force.mult(4);
+      force.mult(1.2);
       this.applyForce(force);
+    }
+  }
+
+  void applyFlockingBehaviors()
+  {
+    // Apply each flocking behavior once per frame, scaled by its own weight.
+    PVector[] flocking = this.flock();
+    for(int i = 0; i < flocking.length; i++)
+    {
+      flocking[i].mult(this.flock_force);
+      this.applyForce(flocking[i]);
     }
   }
 
@@ -311,22 +301,22 @@ PVector[] flock()
   PVector ali = align();
   PVector coh = cohesion();
 
-  sep.mult(1.9);
-  ali.mult(3.5);
-  coh.mult(2.0);
+  sep.mult(1.4);
+  ali.mult(0.8);
+  coh.mult(0.45);
 
   return new PVector[]{sep, ali, coh};
 }
 
 PVector cohesion()
 {
-  float neighborDist = 100;
+  float neighborDist = 120;
   sum = new PVector(0, 0);
   int count = 0;
-  for(Luca l: all_prey)
+  for(Luca l: this.spec.all_in_species)
   {
     float d = PVector.dist(this.loc, l.loc);
-    if((d > 0) && (d < neighborDist))
+    if(l != this && l.spec == this.spec && d < neighborDist)
     {
       sum.add(l.loc);
       count++;
@@ -345,14 +335,14 @@ PVector cohesion()
 
 PVector align()
 {
-  float neighborDist = 50; // Make range attribute
+  float neighborDist = 80;
 
   sum = new PVector(0, 0);
   int count = 0;
-  for(Luca l: all_prey)
+  for(Luca l: this.spec.all_in_species)
   {
     float d = PVector.dist(this.loc, l.loc);
-    if((d > 0) && (d < neighborDist))
+    if(l != this && l.spec == this.spec && d < neighborDist)
     {
       sum.add(l.vel);
       count++;
@@ -409,7 +399,7 @@ PVector wallForce()
   if(count != 0)
   {
     force.div(count);
-    force.limit(this.cell_w/3);
+    force.limit(this.max_force * this.mass);
   }
   return force;
 }
@@ -455,50 +445,103 @@ PVector wallForce()
   {
     sum = new PVector();
     int count = 0;
-    
-    force = new PVector();
-    
-    // For each contact
-    if(this.contacts.size() > 0)
-    {
-      for(int i = 0; i < this.contacts.size(); i++)
-      {
-        // Set a new destination
-        //this.move(new PVector(random(width), random(height)));
-        // Get the vector between the two lucas
-        force = PVector.sub(this.loc, this.contacts.get(i).loc);
-        
-        force.normalize();
-        //pull.mult(all.get(i).top_speed);
-        
-        float dist = PVector.dist(this.loc, this.contacts.get(i).loc);
-        
-        /*if(dist > 0 && dist < (all.get(i).cell_w + all.get(i).contacts.get(n).cell_w))
-        {
-          pull.div(dist);
-        }
-        */
+    float desiredSeparation = this.cell_w * 2.8;
 
-        float force_mag = map(dist, 0, 20, 0, 3);
-        force.mult(force_mag);
-        /*if(dist > 0 && dist < (all.get(i).cell_w + all.get(i).contacts.get(n).cell_w))
+    for(Luca other : this.spec.all_in_species)
+    {
+      if(other != this)
+      {
+        PVector offset = PVector.sub(this.loc, other.loc);
+        float distance = offset.mag();
+        if(distance > 0 && distance < desiredSeparation)
         {
-        pull.div(dist);
+          offset.normalize();
+          offset.div(distance);
+          sum.add(offset);
+          count++;
         }
-        */
-        
-        sum.add(force);
-        count++;
-        
       }
-      
+    }
+
+    if(count > 0)
+    {
       sum.div(count);
       sum.setMag(this.top_speed);
       sum.sub(this.vel);
-      sum.limit(this.max_force*this.mass);
-
+      sum.limit(this.max_force * this.mass);
     }
     return sum;
+  }
+
+  // Keep cell bodies from passing through members of their own population.
+  // Prey can still overlap predators while being caught and eaten.
+  void resolveBodyOverlaps()
+  {
+    if(this instanceof Predator)
+    {
+      int thisIndex = all_predators.indexOf(this);
+      for(int i = 0; i < all_predators.size(); i++)
+      {
+        Predator other = all_predators.get(i);
+        if(other != this)
+        {
+          resolveBodyOverlap(other, thisIndex, i);
+        }
+      }
+    }
+    else
+    {
+      int thisIndex = all_prey.indexOf(this);
+      for(int i = 0; i < all_prey.size(); i++)
+      {
+        Luca other = all_prey.get(i);
+        if(other != this)
+        {
+          resolveBodyOverlap(other, thisIndex, i);
+        }
+      }
+    }
+  }
+
+  void resolveBodyOverlap(Luca other, int thisIndex, int otherIndex)
+  {
+    float dx = this.loc.x - other.loc.x;
+    float dy = this.loc.y - other.loc.y;
+    float distanceSq = dx * dx + dy * dy;
+    float minDistance = this.cell_w + other.cell_w;
+
+    if(distanceSq >= minDistance * minDistance)
+    {
+      return;
+    }
+
+    float distance = sqrt(distanceSq);
+    if(distance < 0.001)
+    {
+      float angle = (thisIndex * 2.39996f + otherIndex * 0.61803f) % TWO_PI;
+      dx = cos(angle);
+      dy = sin(angle);
+    }
+    else
+    {
+      dx /= distance;
+      dy /= distance;
+    }
+
+    float correction = minDistance - distance + 0.1;
+    this.loc.x += dx * correction;
+    this.loc.y += dy * correction;
+
+    // Remove only the velocity component pushing this cell into its neighbor.
+    float inwardVelocity = this.vel.x * dx + this.vel.y * dy;
+    if(inwardVelocity < 0)
+    {
+      this.vel.x -= dx * inwardVelocity;
+      this.vel.y -= dy * inwardVelocity;
+    }
+
+    this.loc.x = constrain(this.loc.x, this.cell_w, width - this.cell_w);
+    this.loc.y = constrain(this.loc.y, 50 + this.cell_w, height - this.cell_w);
   }
 
 
@@ -506,35 +549,15 @@ void drawLuca()
 {
   stroke(0);
 
-  // Calculate color based on remaining life
-  color startColor = color(0);
-  color endColor = this.spec.col;
-  float amt = map(this.life_remaining, 0, this.lifespan, 0, 1);
-  color interpColor = lerpColor(startColor, endColor, amt);
-  fill(interpColor);
-
   if (!isPaused)
   {
-    beginShape();
+    drawCellBody(this.cell_w);
 
-    for (float i = 0; i < TWO_PI; i += 0.2)
-    {
-      int index = int(degrees(i)) % 360;
-
-      // Create animated edges
-      float x1 = sin_values[index] * this.cell_w;
-      float y1 = cos_values[index] * this.cell_w;
-
-      float xOffset = random(-1.25, 1.25);
-      float yOffset = random(-1.25, 1.25);
-
-      x1 += this.loc.x + xOffset;
-      y1 += this.loc.y + yOffset;
-
-      curveVertex(x1, y1);
-    }
-
-    endShape(CLOSE);
+    drawInternalOrganelles();
+    // Add a lower-hemisphere shadow and soft membrane highlights so the
+    // irregular cell reads as a rounded, glossy body.
+    drawSurfaceLighting();
+    drawExternalOrganelles();
   }
 
   // Position progress meters outside the animated edges
@@ -561,6 +584,201 @@ void drawLuca()
   // Reset drawing settings
   strokeWeight(1);
   stroke(0);
+}
+
+// Draw the same living, irregular cell body used by prey. A smaller radius
+// lets predators keep their textured spikes visible around the outside.
+void drawCellBody(float bodyRadius)
+{
+  drawCellBody(bodyRadius, 1.25);
+}
+
+// The optional edge wobble lets prey keep their animated membranes while
+// predator centers stay smooth beneath their permanent spines.
+void drawCellBody(float bodyRadius, float edgeWobble)
+{
+  color startColor = color(0);
+  color endColor = this.spec == null ? this.col : this.spec.col;
+  float amt = map(this.life_remaining, 0, this.lifespan, 0, 1);
+  fill(lerpColor(startColor, endColor, amt));
+  stroke(0);
+  beginShape();
+  for(float i = 0; i < TWO_PI; i += 0.2)
+  {
+    int index = int(degrees(i)) % 360;
+    float x = sin_values[index] * bodyRadius;
+    float y = cos_values[index] * bodyRadius;
+    curveVertex(this.loc.x + x + random(-edgeWobble, edgeWobble),
+                this.loc.y + y + random(-edgeWobble, edgeWobble));
+  }
+  endShape(CLOSE);
+}
+
+void drawSurfaceLighting()
+{
+  drawSurfaceLighting(1.0);
+}
+
+void drawSurfaceLighting(float radiusScale)
+{
+  float r = this.cell_w * radiusScale;
+
+  noStroke();
+
+  // Soft occlusion on the lower-right side gives the cell a rounded form.
+  fill(0, 0, 0, 42);
+  ellipse(this.loc.x + r * 0.16, this.loc.y + r * 0.27,
+          r * 0.92, r * 0.64);
+
+  // Broad, low-opacity reflection from an overhead light source.
+  fill(255, 255, 255, 42);
+  ellipse(this.loc.x - r * 0.19, this.loc.y - r * 0.23,
+          r * 0.72, r * 0.40);
+
+  // Small specular glint adds a wet, translucent surface cue.
+  fill(255, 255, 255, 125);
+  ellipse(this.loc.x - r * 0.27, this.loc.y - r * 0.31,
+          r * 0.28, r * 0.16);
+
+  stroke(0);
+}
+
+void drawInternalOrganelles()
+{
+  if(this.spec == null || this.spec.internalOrganelle == Species.NO_INTERNAL_ORGANELLE)
+  {
+    return;
+  }
+
+  pushStyle();
+  noStroke();
+  float r = this.cell_w;
+  float seed = this.dna.genes[8] * TWO_PI;
+  color speciesColor = this.spec.col;
+
+  if(this.spec.internalOrganelle == Species.NUCLEUS)
+  {
+    float nucleusX = this.loc.x + cos(seed) * r * 0.10;
+    float nucleusY = this.loc.y + sin(seed) * r * 0.10;
+    fill(lerpColor(speciesColor, color(8, 12, 28), 0.62));
+    ellipse(nucleusX, nucleusY, r * 0.66, r * 0.50);
+    fill(lerpColor(speciesColor, color(255, 220, 150), 0.58));
+    ellipse(nucleusX - r * 0.04, nucleusY - r * 0.02, r * 0.22, r * 0.22);
+  }
+  else if(this.spec.internalOrganelle == Species.VACUOLES)
+  {
+    for(int i = 0; i < 3; i++)
+    {
+      float angle = seed + i * TWO_PI / 3.0;
+      float bubbleX = this.loc.x + cos(angle) * r * 0.36;
+      float bubbleY = this.loc.y + sin(angle) * r * 0.36;
+      fill(190, 235, 255, 150);
+      ellipse(bubbleX, bubbleY, r * 0.30, r * 0.30);
+      fill(255, 255, 255, 145);
+      ellipse(bubbleX - r * 0.045, bubbleY - r * 0.055, r * 0.10, r * 0.07);
+    }
+  }
+  else if(this.spec.internalOrganelle == Species.GRANULES)
+  {
+    fill(255, 225, 145, 220);
+    for(int i = 0; i < 6; i++)
+    {
+      float angle = seed + i * 2.39996;
+      float distance = r * (0.18 + 0.045 * (i % 3));
+      float granuleX = this.loc.x + cos(angle) * distance;
+      float granuleY = this.loc.y + sin(angle) * distance;
+      ellipse(granuleX, granuleY, r * 0.13, r * 0.13);
+    }
+  }
+
+  popStyle();
+}
+
+void drawExternalOrganelles()
+{
+  if(this.spec == null || this.spec.externalOrganelle == Species.NO_EXTERNAL_ORGANELLE)
+  {
+    return;
+  }
+
+  pushStyle();
+  float r = this.cell_w;
+  float seed = this.dna.genes[7] * TWO_PI;
+  color speciesColor = this.spec.col;
+
+  if(this.spec.externalOrganelle == Species.FLAGELLUM)
+  {
+    PVector heading = this.vel.copy();
+    if(heading.magSq() == 0)
+    {
+      heading = PVector.fromAngle(seed);
+    }
+    heading.normalize();
+    float trailX = -heading.x;
+    float trailY = -heading.y;
+    float startX = this.loc.x + trailX * r * 0.92;
+    float startY = this.loc.y + trailY * r * 0.92;
+    float sideX = -trailY;
+    float sideY = trailX;
+
+    noFill();
+    stroke(speciesColor);
+    strokeWeight(max(1.0, r * 0.07));
+    bezier(startX, startY,
+           startX + trailX * r * 0.42 + sideX * r * 0.28,
+           startY + trailY * r * 0.42 + sideY * r * 0.28,
+           startX + trailX * r * 0.96 - sideX * r * 0.28,
+           startY + trailY * r * 0.96 - sideY * r * 0.28,
+           startX + trailX * r * 1.55,
+           startY + trailY * r * 1.55);
+  }
+  else if(this.spec.externalOrganelle == Species.CILIA)
+  {
+    stroke(speciesColor);
+    strokeWeight(max(1.0, r * 0.045));
+    for(int i = 0; i < 12; i++)
+    {
+      float angle = seed + i * TWO_PI / 12.0;
+      float innerX = this.loc.x + cos(angle) * r * 0.96;
+      float innerY = this.loc.y + sin(angle) * r * 0.96;
+      float outerX = this.loc.x + cos(angle) * r * 1.22;
+      float outerY = this.loc.y + sin(angle) * r * 1.22;
+      line(innerX, innerY, outerX, outerY);
+    }
+  }
+  else if(this.spec.externalOrganelle == Species.SPINES)
+  {
+    noStroke();
+    fill(speciesColor);
+    for(int i = 0; i < 9; i++)
+    {
+      float angle = seed + i * TWO_PI / 9.0;
+      float cosAngle = cos(angle);
+      float sinAngle = sin(angle);
+      float baseX = this.loc.x + cosAngle * r * 0.88;
+      float baseY = this.loc.y + sinAngle * r * 0.88;
+      float tipX = this.loc.x + cosAngle * r * 1.28;
+      float tipY = this.loc.y + sinAngle * r * 1.28;
+      float sideX = -sinAngle * r * 0.11;
+      float sideY = cosAngle * r * 0.11;
+      triangle(tipX, tipY,
+               baseX + sideX, baseY + sideY,
+               baseX - sideX, baseY - sideY);
+    }
+  }
+  else if(this.spec.externalOrganelle == Species.CAPSULE)
+  {
+    noFill();
+    stroke(speciesColor, 165);
+    strokeWeight(max(1.2, r * 0.08));
+    ellipse(this.loc.x, this.loc.y, r * 2.34, r * 2.34);
+    stroke(255, 255, 255, 80);
+    strokeWeight(max(1.0, r * 0.035));
+    arc(this.loc.x - r * 0.04, this.loc.y - r * 0.04,
+        r * 2.22, r * 2.22, PI * 1.05, PI * 1.72);
+  }
+
+  popStyle();
 }
 
   /*

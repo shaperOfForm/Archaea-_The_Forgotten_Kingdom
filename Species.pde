@@ -6,7 +6,26 @@ color new_spec_col;
 
 class Species
 {
+  static final int NO_INTERNAL_ORGANELLE = 0;
+  static final int NUCLEUS = 1;
+  static final int VACUOLES = 2;
+  static final int GRANULES = 3;
+
+  static final int NO_EXTERNAL_ORGANELLE = 0;
+  static final int FLAGELLUM = 1;
+  static final int CILIA = 2;
+  static final int SPINES = 3;
+  static final int CAPSULE = 4;
+
+  static final float VISUAL_MUTATION_CHANCE = 0.55;
+  static final float FLOCKING_MUTATION_CHANCE = 0.20;
+  static final int SPECIATION_COOLDOWN_FRAMES = 1800;
+
   color col;
+  int internalOrganelle;
+  int externalOrganelle;
+  boolean flockingEnabled;
+  int speciationCooldown;
   //String diet;
   float width_avg;
   float rep_rate_avg;
@@ -45,6 +64,9 @@ class Species
   {
     this.col= color(random(255), random(255), random(255));
     new_spec_col = col;
+    this.internalOrganelle = (int)random(0, GRANULES + 1);
+    this.externalOrganelle = (int)random(0, CAPSULE + 1);
+    this.flockingEnabled = random(1) < 0.5;
     this.all_in_species = new ArrayList<Luca>();
     //this.diet = "Filter";
     this.width_avg = 0;
@@ -69,6 +91,9 @@ class Species
   {
     this.col= color(random(255), random(255), random(255));
     new_spec_col = col;
+    this.internalOrganelle = NO_INTERNAL_ORGANELLE;
+    this.externalOrganelle = NO_EXTERNAL_ORGANELLE;
+    this.flockingEnabled = random(1) < 0.5;
     //this.diet = "Filter";
     this.width_avg = 10;
     this.rep_rate_avg = 5;
@@ -93,6 +118,31 @@ class Species
     new_spec_col = col;
     this.all_in_species = new ArrayList<Luca>();
 
+    // Visual traits are inherited, then may change independently of survival
+    // or reproduction. A speciation event changes at most one organelle type.
+    this.internalOrganelle = l.spec == null
+      ? NO_INTERNAL_ORGANELLE : l.spec.internalOrganelle;
+    this.externalOrganelle = l.spec == null
+      ? NO_EXTERNAL_ORGANELLE : l.spec.externalOrganelle;
+    this.flockingEnabled = l.spec != null && l.spec.flockingEnabled;
+
+    if(random(1) < FLOCKING_MUTATION_CHANCE)
+    {
+      this.flockingEnabled = !this.flockingEnabled;
+    }
+
+    if(random(1) < VISUAL_MUTATION_CHANCE)
+    {
+      if(random(1) < 0.5)
+      {
+        this.internalOrganelle = differentVisualTrait(this.internalOrganelle, GRANULES + 1);
+      }
+      else
+      {
+        this.externalOrganelle = differentVisualTrait(this.externalOrganelle, CAPSULE + 1);
+      }
+    }
+
     // Start the new species with a mutated offspring of the parent Luca.
     Luca l2 = l.spawn(l);
     l2.spec = this;
@@ -103,8 +153,23 @@ class Species
     println("Species created from Luca");
   }
 
+  int differentVisualTrait(int currentTrait, int traitCount)
+  {
+    int newTrait = (int)random(traitCount - 1);
+    if(newTrait >= currentTrait)
+    {
+      newTrait++;
+    }
+    return newTrait;
+  }
+
   void run()
   {
+    if(this.speciationCooldown > 0)
+    {
+      this.speciationCooldown--;
+    }
+
     ArrayList<Luca> new_lucas = new ArrayList<Luca>();
     // First loop: Update state of all Luca instances
     for(Luca l : this.all_in_species)
@@ -214,6 +279,7 @@ class Species
       }
       */
       l.move();
+      l.resolveBodyOverlaps();
       //all.get(i).move();
       // Display the luca
       if(l != null)

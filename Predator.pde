@@ -18,15 +18,17 @@ class Predator extends Luca
         // Adjust UML and Components
         
         Luca closest_prey = null;
-        this.top_speed = map(dna.genes[0], 0, 1, 19, 19); // 13
-        this.cell_w = map(dna.genes[1], 0, 1, 23, 30); // 25
-        this.rep_rate = map(dna.genes[2], 0, 1, 15, 15); // 30
-        this.lifespan = map(dna.genes[3], 0, 1, 500, 500); // 400
-        this.max_hunger = map(dna.genes[4], 0, 1, 48, 48); // 500
-        this.mut_rate = map(dna.genes[5], 0, 1, .5, .75);
-        this.split_thresh = map(dna.genes[6], 0, 1, 200, 200); //20;
-        this.seek_prey_force = map(dna.genes[7], 0, 1, 20, 20);
-        this.seek_food_force = map(dna.genes[8], 0, 1, 12, 12);
+        this.top_speed = map(dna.genes[0], 0, 1, 7.5, 10.5);
+        this.cell_w = map(dna.genes[1], 0, 1, 20, 26);
+        this.rep_rate = map(dna.genes[2], 0, 1, 95, 140);
+        this.lifespan = map(dna.genes[3], 0, 1, 1000, 1400);
+        this.max_hunger = map(dna.genes[4], 0, 1, 220, 320);
+        this.mut_rate = map(dna.genes[5], 0, 1, 0.02, 0.05);
+        this.split_thresh = map(dna.genes[6], 0, 1, 180, 230);
+        this.seek_prey_force = map(dna.genes[7], 0, 1, 11, 16);
+        this.seek_food_force = map(dna.genes[8], 0, 1, 0.6, 1.2);
+        this.sense_range = map(dna.genes[8], 0, 1, 300, 450);
+        this.flock_force = map(dna.genes[9], 0, 1, 0.5, 0.8);
         this.life_remaining = this.lifespan + 100;
         all_predators.add(this);
         if(this.equals(all_predators.get(0)))
@@ -50,8 +52,10 @@ class Predator extends Luca
         this.lifespan = map(dna.genes[3], 0, 1, parent.lifespan * (1 - offset), parent.lifespan * (1 + offset));
         this.life_remaining = this.lifespan;
         this.max_hunger = map(dna.genes[4], 0, 1, parent.max_hunger * (1 - offset), parent.max_hunger * (1 + offset));
-        this.mut_rate = map(dna.genes[5], 0, 1, parent.mut_rate * (1 - offset), parent.mut_rate * (1 + offset));
+        this.mut_rate = map(dna.genes[5], 0, 1, 0.02, 0.05);
         this.split_thresh = map(dna.genes[6], 0, 1, parent.split_thresh * (1 - offset), parent.split_thresh * (1 + offset));
+        this.sense_range = map(dna.genes[8], 0, 1, 300, 450);
+        this.flock_force = map(dna.genes[9], 0, 1, 0.5, 0.8);
         this.seek_prey_force = map(dna.genes[7], 0, 1, parent.seek_prey_force * (1 - .1*offset), parent.seek_prey_force * (1 + .1*offset));
         this.seek_food_force = map(dna.genes[8], 0, 1, parent.seek_food_force * (1 - .1*offset), parent.seek_food_force * (1 + .1*offset));
         all_predators.add(this);
@@ -100,6 +104,19 @@ class Predator extends Luca
     endShape(CLOSE);
     noTint(); // Remove the tint for other drawings
 
+    if(!isPaused)
+    {
+        // Cover the center of the predator texture with the same living
+        // cell body used by prey, leaving the image's outer spikes exposed.
+        drawCellBody(this.cell_w * 0.68f, 0);
+        drawSurfaceLighting(0.68f);
+
+        // Species-specific organelles are drawn above the shared cell body.
+        drawInternalOrganelles();
+        drawExternalOrganelles();
+        drawPredatorMarkings();
+    }
+
         // Draw a circular progress bar for the hunger level
     stroke(0, 255, 0); // Red color for the progress bar
     strokeWeight(4); // Make the progress bar a bit thicker
@@ -120,24 +137,65 @@ class Predator extends Luca
     //ellipse(0,0,radius*2,radius*2);
 }
 
+    void drawPredatorMarkings()
+    {
+        float coreRadius = this.cell_w * 0.68f;
+        float heading = this.vel.magSq() > 0.01
+            ? this.vel.heading() : 0;
+
+        pushStyle();
+        // A warm double rim reads as a predator warning mark while the
+        // species-colored cell center and outer spikes stay visible.
+        noFill();
+        stroke(95, 18, 24, 220);
+        strokeWeight(max(2.0, this.cell_w * 0.11));
+        ellipse(this.loc.x, this.loc.y,
+                coreRadius * 2.12, coreRadius * 2.12);
+        stroke(255, 92, 44, 230);
+        strokeWeight(max(1.0, this.cell_w * 0.045));
+        ellipse(this.loc.x, this.loc.y,
+                coreRadius * 1.96, coreRadius * 1.96);
+
+        // Face the fangs toward the direction of travel so predators are
+        // recognizable even when their species colors differ from red.
+        pushMatrix();
+        translate(this.loc.x, this.loc.y);
+        rotate(heading);
+        noStroke();
+        fill(56, 8, 18, 235);
+        ellipse(coreRadius * 0.30, 0,
+                coreRadius * 0.52, coreRadius * 0.38);
+        fill(255, 226, 194);
+        triangle(coreRadius * 0.22, -coreRadius * 0.13,
+                 coreRadius * 0.45, -coreRadius * 0.10,
+                 coreRadius * 0.33,  coreRadius * 0.08);
+        triangle(coreRadius * 0.22,  coreRadius * 0.13,
+                 coreRadius * 0.45,  coreRadius * 0.10,
+                 coreRadius * 0.33, -coreRadius * 0.08);
+        fill(255, 74, 54);
+        ellipse(coreRadius * 0.02, -coreRadius * 0.24,
+                coreRadius * 0.15, coreRadius * 0.15);
+        ellipse(coreRadius * 0.02,  coreRadius * 0.24,
+                coreRadius * 0.15, coreRadius * 0.15);
+        popMatrix();
+        popStyle();
+    }
+
     PVector repel(Luca l)
     {
-        force = PVector.sub(this.loc, l.loc);
-        //float dist = dir.magSq();
-        float dist = force.mag();
-        dist = constrain(dist, 5, l.sense_range);
-        force.normalize();
-        float force_mag = -2;
-        if(dist != 0)
+        PVector away = PVector.sub(l.loc, this.loc);
+        float distance = away.mag();
+        float range = max(5, l.sense_range);
+        if(distance == 0 || distance >= range)
         {
-            force_mag *= 1 * this.cell_w * l.cell_w / (dist);
+            return new PVector(0, 0);
         }
 
-        // Balance the constant here with the constant parameter in the repel function
-
-        //float force = -1 * 1 / (d * d);
-        force.mult(force_mag);
-        return force;
+        float closeRange = this.cell_w + l.cell_w + 35;
+        float urgency = map(constrain(distance, closeRange, range), closeRange, range, 1, 0);
+        away.normalize();
+        away.mult(this.max_force * this.mass * urgency);
+        return away;
     }
 
     @Override
@@ -186,12 +244,17 @@ class Predator extends Luca
     @Override
     void applyBehaviors()
     {
+        if(this.spec != null && this.spec.flockingEnabled)
+        {
+            this.applyFlockingBehaviors();
+        }
+
         // Separate
         force = this.separate();
         // If the predators are touching
         if(this.contacts.size() > 0)
         {
-            force.mult(8);
+            force.mult(1.2);
             this.applyForce(force);
         }
 

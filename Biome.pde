@@ -1,10 +1,8 @@
 class Biome
 {
-    // Predators are kept in the biome too, but do not count toward this cap.
-    static final int MAX_PREY_SPECIES = 3;
-
     ArrayList<Species> b;
     Species new_spec = null;
+    int globalSpeciationCooldown = 0;
     
     Biome()
     {
@@ -13,14 +11,9 @@ class Biome
 
     void run()
     {
-        int preySpeciesCount = 0;
-        for(Species species : b)
+        if(globalSpeciationCooldown > 0)
         {
-            if(species != null && species.all_in_species.size() > 0
-                && !(species.all_in_species.get(0) instanceof Predator))
-            {
-                preySpeciesCount++;
-            }
+            globalSpeciationCooldown--;
         }
 
         Iterator<Species> it = b.iterator();
@@ -28,15 +21,16 @@ class Biome
         {
             Species s = it.next();
             s.run();
-            if(s.all_in_species.size() > 0 && !(s.all_in_species.get(0) instanceof Predator))
+            // Allow both prey and predators to branch, but not every frame:
+            // the population and per-lineage cooldown keep species growth steady.
+            if(globalSpeciationCooldown == 0
+                && s.all_in_species.size() >= 2 && s.speciationCooldown == 0
+                && random(1) < 0.0015)
             {
-                if(preySpeciesCount < MAX_PREY_SPECIES)
-                {
-                    // The new species starts with an offspring of a Luca from
-                    // this species. Keep the parent in its existing species.
-                    new_spec = s.speciate(s.all_in_species.get(0));
-                    break;
-                }
+                new_spec = s.speciate(s.all_in_species.get(0));
+                s.speciationCooldown = Species.SPECIATION_COOLDOWN_FRAMES;
+                globalSpeciationCooldown = 600;
+                break;
             }
         }
         // Second loop: Check if any Luca instances should be removed
