@@ -92,21 +92,15 @@ class Species
     this.col= color(random(255), random(255), random(255));
     new_spec_col = col;
     this.all_in_species = new ArrayList<Luca>();
-    //this.all_in_species.add(l);
+
+    // Start the new species with a mutated offspring of the parent Luca.
     Luca l2 = l.spawn(l);
+    l2.spec = this;
+    l2.col = this.col;
+    this.all_in_species.add(l2);
+    all.add(l2);
 
-l2.spec = this;
-
-  // Remove l2 from its current species and add it to the new species
-  if (l2.spec != null) 
-  {
-    l2.spec.all_in_species.remove(l2);
-  }
-  this.all_in_species.add(l2);
-  
-  
-
-  println("Species created from Luca");
+    println("Species created from Luca");
   }
 
   void run()

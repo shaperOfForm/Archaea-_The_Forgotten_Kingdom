@@ -232,8 +232,8 @@ class Luca
   void applyBehaviors()
   {
     // Flock
-    int i = (int)(this.loc.x / this.cell_w);
-    int j = (int)(this.loc.y / this.cell_w);
+    int i = (int)(this.loc.x / grid_cell_size);
+    int j = (int)(this.loc.y / grid_cell_size);
     i = constrain(i, 0, grid.length - 1);
     j = constrain(j, 0, grid[0].length - 1);
     
@@ -261,7 +261,7 @@ class Luca
     }
     // Seek food
     force = this.seekClosest();
-    if(force != null /*&& this.can_seek*/ && (force.x != 0 && force.y != 0))
+    if(force != null /*&& this.can_seek*/ && force.magSq() > 0)
     {
         float h = map(this.hunger, 0, this.max_hunger, 0, 1);
         h = constrain(h, .5, this.max_hunger);
@@ -618,8 +618,8 @@ void drawLuca()
     }
     else
     {
-      int i = (int)(this.loc.x / this.cell_w);
-      int j = (int)(this.loc.y / this.cell_w);
+      int i = (int)(this.loc.x / grid_cell_size);
+      int j = (int)(this.loc.y / grid_cell_size);
       // Apply forces only to Luca objects in the same cell
       i = constrain(i, 0, grid.length - 1);
       j = constrain(j, 0, grid[0].length - 1);
@@ -755,7 +755,7 @@ void drawLuca()
           pred.stam += this.cell_w;
           ((Predator)pred).prey_eaten++;
           // Limit hunger to zero
-          constrain(pred.hunger, 0, pred.max_hunger);
+          pred.hunger = constrain(pred.hunger, 0, pred.max_hunger);
           return true;
         }
       }

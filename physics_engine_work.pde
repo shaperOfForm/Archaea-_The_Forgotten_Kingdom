@@ -45,6 +45,12 @@ void setup()
   // Set frame rate
   f_rate = 11;
   frameRate(f_rate);
+
+  initializeSimulation();
+}
+
+void initializeSimulation()
+{
   
   cols = width/grid_cell_size;
   rows = height/grid_cell_size;
@@ -234,23 +240,18 @@ void fastForward()
 
 void restart()
 {
-  // Clear ArrayLists
-  e.biome.b.clear();
+  // Clear shared populations before creating the initial organisms again.
   all.clear();
   all_prey.clear();
   all_predators.clear();
-  
-  // Reinitialize
-  setup();
-  //redraw();
-  predator.all_in_species.get(0).vel = new PVector(0, 0);
-  predator.all_in_species.get(0).acc = new PVector(0, 0);
-  s.all_in_species.get(0).vel = new PVector(0, 0);
-  s.all_in_species.get(0).acc = new PVector(0, 0);
-  
-  e.run();
-  
-  draw();
+  new_species.clear();
+
+  about = false;
+  isPaused = false;
+  f_rate = 11;
+  frameRate(f_rate);
+  initializeSimulation();
+  loop();
 }
 
 void about()

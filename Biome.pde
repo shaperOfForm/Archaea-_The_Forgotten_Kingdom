@@ -1,8 +1,9 @@
 class Biome
 {
+    // Predators are kept in the biome too, but do not count toward this cap.
+    static final int MAX_PREY_SPECIES = 3;
+
     ArrayList<Species> b;
-    ArrayList<Luca> new_lucas = new ArrayList<Luca>();
-    ArrayList<Luca> to_remove = new ArrayList<Luca>();
     Species new_spec = null;
     
     Biome()
@@ -12,6 +13,15 @@ class Biome
 
     void run()
     {
+        int preySpeciesCount = 0;
+        for(Species species : b)
+        {
+            if(species != null && species.all_in_species.size() > 0
+                && !(species.all_in_species.get(0) instanceof Predator))
+            {
+                preySpeciesCount++;
+            }
+        }
 
         Iterator<Species> it = b.iterator();
         while(it.hasNext())
@@ -20,25 +30,13 @@ class Biome
             s.run();
             if(s.all_in_species.size() > 0 && !(s.all_in_species.get(0) instanceof Predator))
             {
-                if(e.biome.b.size() < 3)
+                if(preySpeciesCount < MAX_PREY_SPECIES)
                 {
-                    new_spec = s.speciate(all_prey.get(0));
-                    new_lucas.add(all_prey.get(0));
+                    // The new species starts with an offspring of a Luca from
+                    // this species. Keep the parent in its existing species.
+                    new_spec = s.speciate(s.all_in_species.get(0));
                     break;
                 }
-            }
-        }
-        if(new_lucas.size() > 0 && new_spec != null)
-        {
-            for(Luca l : new_lucas)
-            {
-                if(l instanceof Predator)
-                {
-                    continue;
-                }
-                l.spec.all_in_species.remove(l);
-                l.spec = new_spec;
-                new_spec.all_in_species.add(l);
             }
         }
         // Second loop: Check if any Luca instances should be removed

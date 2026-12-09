@@ -199,7 +199,7 @@ class Predator extends Luca
         // Seek prey
         force = this.seekClosestPrey();
         //println("SEEK FORC: " + seekForce);
-        if(force != null /*&& this.can_seek*/ && (force.x != 0 && force.y != 0))
+        if(force != null /*&& this.can_seek*/ && force.magSq() > 0)
         {
             //seekForce.setMag(50000);
             force.mult(this.seek_prey_force);
@@ -212,7 +212,7 @@ class Predator extends Luca
         }
         // Seek food
         force = this.seekClosest();
-        if(force != null /*&& this.can_seek*/ && (force.x != 0 && force.y != 0))
+        if(force != null /*&& this.can_seek*/ && force.magSq() > 0)
         {
             //seekForce.setMag(50000);
             force.mult(this.seek_food_force);
