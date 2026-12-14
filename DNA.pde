@@ -6,9 +6,11 @@ class DNA
         this.genes = new float[10];
         for(int i = 0; i < this.genes.length; i++)
         {
-            // Start in a moderate range so founder traits vary without
-            // clustering at the extremes of each gene's range.
-            this.genes[i] = random(0.35f, 0.65f);
+            // Give founders a modestly higher speed potential while keeping
+            // their other inherited traits centered in a moderate range.
+            this.genes[i] = i == 0
+                ? random(0.55f, 0.75f)
+                : random(0.35f, 0.65f);
         }
     }
 
