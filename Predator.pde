@@ -128,8 +128,12 @@ class Predator extends Luca
 
     // Draw a circular progress bar for the stamina level
     stroke(255, 210, 0); // Blue color for the progress bar
-    float staminaAngle = map(this.stam, 0, this.split_thresh, 0, PI); // Map the stamina level to an angle
-    arc(this.loc.x, this.loc.y, this.cell_w * 2, this.cell_w * 2, HALF_PI, HALF_PI + staminaAngle); // Draw the progress bar
+    float energyProgress = constrain(this.stam / max(1.0, this.split_thresh), 0, 1);
+    float cycleProgress = constrain(this.rep_prog / max(1.0, this.rep_rate), 0, 1);
+    float reproductionProgress = min(energyProgress, cycleProgress);
+    float reproductionAngle = reproductionProgress * PI;
+    arc(this.loc.x, this.loc.y, this.cell_w * 2, this.cell_w * 2,
+        HALF_PI, HALF_PI + reproductionAngle);
 
     strokeWeight(1); // Reset the stroke weight
     stroke(0); // Reset the stroke color

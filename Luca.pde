@@ -574,12 +574,15 @@ void drawLuca()
       meterDiameter, meterDiameter,
       -HALF_PI, -HALF_PI + hungerAngle);
 
-  // Stamina progress meter (bottom half)
+  // Reproduction requires both stored energy and enough time between births.
   stroke(255, 210, 0);
-  float staminaAngle = map(this.stam, 0, this.split_thresh, 0, PI);
+  float energyProgress = constrain(this.stam / max(1.0, this.split_thresh), 0, 1);
+  float cycleProgress = constrain(this.rep_prog / max(1.0, this.rep_rate), 0, 1);
+  float reproductionProgress = min(energyProgress, cycleProgress);
+  float reproductionAngle = reproductionProgress * PI;
   arc(this.loc.x, this.loc.y,
       meterDiameter, meterDiameter,
-      HALF_PI, HALF_PI + staminaAngle);
+      HALF_PI, HALF_PI + reproductionAngle);
 
   // Reset drawing settings
   strokeWeight(1);
@@ -721,16 +724,26 @@ void drawExternalOrganelles()
     float sideX = -trailY;
     float sideY = trailX;
 
+    // Drive the flagellum's beat from movement speed: a slow cell has a
+    // gentle ripple, while a fast cell produces quicker, wider strokes.
+    float maxCellSpeed = max(1.0, this.top_speed);
+    float speedRatio = constrain(this.vel.mag() / maxCellSpeed, 0, 1);
+    float wigglePhase = frameCount * (0.035 + speedRatio * 0.34)
+                      + seed * TWO_PI;
+    float nearBend = sin(wigglePhase) * r * (0.10 + speedRatio * 0.20);
+    float farBend = sin(wigglePhase - 0.9) * r * (0.18 + speedRatio * 0.30);
+    float tipBend = sin(wigglePhase - 1.8) * r * (0.08 + speedRatio * 0.17);
+
     noFill();
     stroke(speciesColor);
     strokeWeight(max(1.0, r * 0.07));
     bezier(startX, startY,
-           startX + trailX * r * 0.42 + sideX * r * 0.28,
-           startY + trailY * r * 0.42 + sideY * r * 0.28,
-           startX + trailX * r * 0.96 - sideX * r * 0.28,
-           startY + trailY * r * 0.96 - sideY * r * 0.28,
-           startX + trailX * r * 1.55,
-           startY + trailY * r * 1.55);
+           startX + trailX * r * 0.42 + sideX * (nearBend + r * 0.06),
+           startY + trailY * r * 0.42 + sideY * (nearBend + r * 0.06),
+           startX + trailX * r * 0.96 + sideX * (farBend - r * 0.04),
+           startY + trailY * r * 0.96 + sideY * (farBend - r * 0.04),
+           startX + trailX * r * 1.55 + sideX * tipBend,
+           startY + trailY * r * 1.55 + sideY * tipBend);
   }
   else if(this.spec.externalOrganelle == Species.CILIA)
   {

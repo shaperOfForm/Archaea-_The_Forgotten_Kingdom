@@ -30,7 +30,6 @@ class Biome
                 new_spec = s.speciate(s.all_in_species.get(0));
                 s.speciationCooldown = Species.SPECIATION_COOLDOWN_FRAMES;
                 globalSpeciationCooldown = 600;
-                break;
             }
         }
         // Second loop: Check if any Luca instances should be removed
@@ -65,7 +64,12 @@ class Biome
         }
         if(spawn_pred)
         {
-            b.add(new Species(1));
+            Species replacementPredator = new Species(1);
+            b.add(replacementPredator);
+            // The regular species loop has already finished. Run the new
+            // lineage now so a zero-population frame is not shown before it
+            // appears on the next update.
+            replacementPredator.run();
         }
     }
 }
